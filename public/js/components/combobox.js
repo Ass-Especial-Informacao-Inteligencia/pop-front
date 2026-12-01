@@ -55,14 +55,33 @@ export function criarCombobox({ id, opcoes, liberaAcesso = true }) {
     let confirmado = '';
 
     const itensVisiveis = () => [...lista.children].filter(li => !li.hidden);
+    const viewport = window.visualViewport;
+    const alvoResize = viewport || window;
+
+    function posicionarLista() {
+        const campo = entrada.getBoundingClientRect();
+        const topoVisivel = viewport?.offsetTop ?? 0;
+        const fimVisivel = topoVisivel + (viewport?.height ?? window.innerHeight);
+        const acima = Math.max(0, campo.top - topoVisivel - 8);
+        const abaixo = Math.max(0, fimVisivel - campo.bottom - 8);
+        const alturaPreferida = Math.min(250, lista.scrollHeight);
+        const abreAcima = abaixo < alturaPreferida && acima > abaixo;
+        raiz.classList.toggle('abre-acima', abreAcima);
+        lista.style.maxHeight = `${Math.min(250, abreAcima ? acima : abaixo)}px`;
+    }
 
     function abrir() {
         raiz.classList.add('aberto');
         entrada.setAttribute('aria-expanded', 'true');
+        posicionarLista();
+        alvoResize.addEventListener('resize', posicionarLista);
+        viewport?.addEventListener('scroll', posicionarLista);
     }
 
     function fechar() {
-        raiz.classList.remove('aberto');
+        alvoResize.removeEventListener('resize', posicionarLista);
+        viewport?.removeEventListener('scroll', posicionarLista);
+        raiz.classList.remove('aberto', 'abre-acima');
         entrada.setAttribute('aria-expanded', 'false');
         limparDestaque();
     }
@@ -73,7 +92,7 @@ export function criarCombobox({ id, opcoes, liberaAcesso = true }) {
     }
 
     function aplicarFiltro() {
-        const consulta = normalizar(entrada.value);
+        const consulta = entrada.value === confirmado ? '' : normalizar(entrada.value.trim());
         [...lista.children].forEach(li => {
             li.hidden = consulta !== '' && !normalizar(li.dataset.value).includes(consulta);
         });
