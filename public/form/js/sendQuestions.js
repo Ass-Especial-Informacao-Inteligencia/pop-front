@@ -1,10 +1,12 @@
 import { appPath } from '../../js/appPath.js';
 import { getCookie, api } from '../../js/api.js'; // cliente API centralizado
 import { mostrarMensagem } from '../../js/geraNotificacao.js';
+import { setQuestionExpanded } from './manterFormulario.js';
 
 export async function captureAndSendQuestions() {
     const questionsData = [];
     const questionCards = document.querySelectorAll('.question-card');
+    let invalidCard;
 
     questionCards.forEach((questionCard) => {
         // Garantir que a posição esteja atualizada
@@ -19,7 +21,7 @@ export async function captureAndSendQuestions() {
 
         // Validar dados obrigatórios
         if (!questionBody || !questionType) {
-            console.warn('Dados inválidos para uma das questões. Ignorando...');
+            invalidCard ??= questionCard;
             return;
         }
 
@@ -43,6 +45,17 @@ export async function captureAndSendQuestions() {
         };
         questionsData.push(questionData);
     });
+
+    // Não ignora questões incompletas silenciosamente; revela a primeira para correção antes de enviar.
+    if (invalidCard) {
+        setQuestionExpanded(invalidCard, true);
+        const input = invalidCard.querySelector('.question-body');
+        const type = invalidCard.querySelector('.custom-select-trigger, .question-type-select');
+        const field = input?.value.trim().replace(/[`"\'´‘’“”‛›«»]/g, '') ? type : input;
+        field?.focus();
+        mostrarMensagem('Preencha o enunciado e o tipo de todas as questões antes de salvar.', 'danger', 5);
+        return;
+    }
 
     const title = getCookie('form');
     if (!title) {

@@ -1,12 +1,16 @@
 import { getCookie, api } from '../../js/api.js'; // cliente API centralizado
 import { mostrarMensagem, anunciarSr } from '../../js/geraNotificacao.js';
 
+// Mantém cada formulário bloqueado durante o envio e após salvar; novas respostas recarregam a página.
+const enviosBloqueados = new WeakSet();
+
 export async function capturarRespostas(ev) {
     ev.preventDefault();
+    const btnSubmitForOpenModal = document.getElementById('enviarRespostasFormulario');
+    if (!btnSubmitForOpenModal || btnSubmitForOpenModal.disabled || enviosBloqueados.has(btnSubmitForOpenModal)) return;
     const answersData = [];
     let numCaseRemoveCountForForm = 3;
     const questionsGroup = document.querySelectorAll('.form-group'); // Assume que há apenas um formulário na página
-    const btnSubmitForOpenModal = document.getElementById('enviarRespostasFormulario'); // Assume que há apenas um formulário na página
 
     // Variável para verificar se todos os campos estão preenchidos
     let allFieldsValid = true;
@@ -99,6 +103,14 @@ export async function capturarRespostas(ev) {
     }
 
     const title = getCookie('form');
+    const textoOriginal = btnSubmitForOpenModal.textContent;
+    let salvo = false;
+
+    // Bloqueia antes de aguardar a API para que cliques rápidos não iniciem entrevistas repetidas.
+    enviosBloqueados.add(btnSubmitForOpenModal);
+    btnSubmitForOpenModal.disabled = true;
+    btnSubmitForOpenModal.textContent = 'Salvando…';
+    btnSubmitForOpenModal.setAttribute('aria-busy', 'true');
 
     // Envia respostas do formulário via api centralizada
     try {
@@ -106,11 +118,21 @@ export async function capturarRespostas(ev) {
         if (!response.ok) {
             throw new Error('Erro ao salvar respostas');
         }
+        salvo = true;
+        btnSubmitForOpenModal.textContent = 'Respostas salvas';
         // Modal só depois do servidor confirmar (antes abria otimista no clique e mostrava "salvo" mesmo em erro)
         window.jQuery('#confirmacaoModal').modal('show');
         anunciarSr('Respostas salvas com sucesso');
     } catch (error) {
         console.error('Erro ao salvar respostas:', error);
         mostrarMensagem('Erro ao salvar respostas!', 'danger', 7);
+    } finally {
+        btnSubmitForOpenModal.removeAttribute('aria-busy');
+        // Só libera uma nova tentativa se o servidor não confirmou o salvamento.
+        if (!salvo) {
+            enviosBloqueados.delete(btnSubmitForOpenModal);
+            btnSubmitForOpenModal.disabled = false;
+            btnSubmitForOpenModal.textContent = textoOriginal;
+        }
     }
 }

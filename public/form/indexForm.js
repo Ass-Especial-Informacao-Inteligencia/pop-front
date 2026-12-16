@@ -90,17 +90,17 @@ document.addEventListener('keypress', function(event) {
     event.preventDefault();
 });
 
-// Paradas da navegação por teclado: dentro de #questions-container só repousa no enunciado (.question-body), nos inputs de texto das alternativas (.alternative-input), no custom select de tipo (.custom-select-trigger) e no botão Adicionar Alternativa (.add-alternative-btn). Setas ↑↓, radios, X e Remover são pulados. Fora do container o comportamento é o padrão do navegador. Usado pelo loop E pela Tab seletiva.
+// Dentro das questões, o Tab visita expandir/recolher, enunciado, alternativas, tipo e Adicionar Alternativa; setas, radios, X e Remover são pulados. Fora do container, mantém o padrão do navegador.
 const permitidoTab = el =>
     !el.closest('#questions-container') ||
-    el.matches('.question-body, .alternative-input, .custom-select-trigger, .add-alternative-btn');
+    el.matches('.question-toggle, .question-body, .alternative-input, .custom-select-trigger, .add-alternative-btn');
 
 // Loop de Tab (só no formAdmin — a página tem #questions-container): com o foco no form, Tab no último volta ao primeiro e Shift+Tab no primeiro vai ao último, sempre nas paradas permitidas acima. Registrado antes da Tab seletiva; ambos cedem via event.defaultPrevented, então a ordem não quebra.
 if (document.getElementById('questions-container')) {
     ativarFocusLoop(['#formulario', '#container-alertas'], permitidoTab);
 }
 
-// Tabulação: dentro de #questions-container só repousa no enunciado (.question-body), nos inputs de texto das alternativas (.alternative-input), no custom select de tipo e no botão Adicionar Alternativa. Setas ↑↓, radios, X e Remover são pulados. Fora do container o comportamento é o padrão do navegador. Modal aberto => ignora (foco fica com o trap do Bootstrap).
+// A Tab seletiva usa as mesmas paradas do loop e ignora campos recolhidos; com um modal aberto, o foco fica com o Bootstrap.
 document.addEventListener('keydown', function(event) {
     if (event.key !== 'Tab') return;
     if (event.ctrlKey || event.metaKey || event.altKey) return; // teclas modificadas (Ctrl+Tab de aba etc.) não são nossas

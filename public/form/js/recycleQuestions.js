@@ -3,6 +3,7 @@ import { questionsRecycle } from '../indexForm.js';
 import { getCookie, api } from '../../js/api.js';
 import { mostrarMensagem, anunciarSr } from '../../js/geraNotificacao.js';
 import { initCustomSelect } from '../../js/components/customSelect.js';
+import { initQuestionDisclosure } from './manterFormulario.js';
 import {
     changeQuestionType,
     removeQuestion,
@@ -121,6 +122,7 @@ function addQuestionFromModal(question) {
     document.getElementById('questions-container').appendChild(questionCard);
     initCustomSelect(questionCard.querySelector('select.question-type-select'));
     renumberPositions(); // preenche o título "Questão N" e ajusta as setas ↑↓
+    initQuestionDisclosure(questionCard, true);
 
     questionCard.querySelector('.btn-move-up').addEventListener('click', () => moveQuestion(questionId, 'up'));
     questionCard.querySelector('.btn-move-down').addEventListener('click', () => moveQuestion(questionId, 'down'));
