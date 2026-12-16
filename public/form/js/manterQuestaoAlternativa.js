@@ -337,7 +337,8 @@ export function changeQuestionType(questionId) {
         const container = document.createElement('div');
         container.id = `${questionId}-alternatives`;
         container.className = 'form-group overflow-auto';
-        cardBody.appendChild(container);
+        // Alternativas criadas após mudar o tipo também devem acompanhar o recolhimento da questão.
+        (cardBody.querySelector('.question-details') || cardBody).appendChild(container);
         bindAlternativeRemoveEvents();
         return changeQuestionType(questionId);
     }

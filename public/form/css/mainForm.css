@@ -205,6 +205,17 @@
   font-size: 1.25rem;
 }
 
+/* O resumo permanece visível ao recolher; textos longos não alargam os cards no celular. */
+.question-card-header { gap: 12px; flex-wrap: wrap; }
+.question-heading { flex: 1 1 200px; min-width: 0; }
+.question-heading .card-title { margin-bottom: 4px; }
+.question-summary { margin: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.question-card-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.question-toggle { min-height: 32px; border: 1px solid var(--border, #dee2e6); }
+.question-details { margin-top: 16px; }
+.question-details[hidden] { display: none !important; }
+.question-card-dragging .question-toggle { display: none !important; }
+
 /* ── Anel de foco visível sobre o jumbotron teal (o teal do token tem ~1:1 lá) ── */
 .jumbotron button:focus-visible,
 .jumbotron .btn:focus-visible {
