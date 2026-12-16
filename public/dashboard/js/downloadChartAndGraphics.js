@@ -1,7 +1,6 @@
 import { mostrarMensagem } from "../../js/geraNotificacao.js";
 import { fetchResponsesForForm } from "./fetchAnswersForForm.js";
 import { jsonToSheet } from "./geraArquivoExcel.js";
-import { getCookie } from "../../js/api.js";
 import { chartTextColors, expandTableForExport, getChartExportDetails } from "./dashboardView.js";
 
 const chartFiles = new Map([
@@ -10,8 +9,8 @@ const chartFiles = new Map([
     ['singleQuestionPieChart', 'grafico_pizza_pergunta_unica.png'],
 ]);
 
-function downloadChart(chartId) {
-    downloadCanvas(document.getElementById(chartId), chartFiles.get(chartId));
+function downloadChart(chartId, formName) {
+    downloadCanvas(document.getElementById(chartId), chartFiles.get(chartId), formName);
 }
 
 function downloadPivotTable() {
@@ -43,6 +42,35 @@ function copyExportValue(value, seen = new WeakMap()) {
     seen.set(value, copy);
     for (const [key, item] of Object.entries(value)) copy[key] = copyExportValue(item, seen);
     return copy;
+}
+
+function applyChartVisibility(source, configuration, details) {
+    configuration.data.datasets.forEach((dataset, index) => {
+        dataset.hidden = !source.isDatasetVisible(index);
+    });
+
+    if (configuration.type === 'doughnut') {
+        const hiddenSlices = new Set();
+        configuration.data.labels.forEach((_, index) => {
+            if (!source.getDataVisibility(index)) hiddenSlices.add(index);
+        });
+        if (!hiddenSlices.size) return;
+        configuration.plugins = [...(configuration.plugins || []), {
+            id: 'pop-export-slice-visibility',
+            beforeInit(chart) {
+                for (const index of hiddenSlices) chart.toggleDataVisibility(index);
+            },
+        }];
+        const isVisible = (_, index) => !hiddenSlices.has(index);
+        details.rows = details.rows.filter(isVisible);
+        details.colors = details.colors.filter(isVisible);
+    } else if (details.hasDatasetColumns) {
+        const baseColumn = details.columns.length - 1;
+        const isVisible = (_, index) => index === 0 || index === baseColumn
+            || !configuration.data.datasets[index - 1].hidden;
+        details.columns = details.columns.filter(isVisible);
+        details.rows = details.rows.map((row) => row.filter(isVisible));
+    }
 }
 
 // Quebra inclusive palavras longas, sem cortar os enunciados ou depender da largura da tela.
@@ -152,7 +180,7 @@ function composeChartReport(chartCanvas, details, formName, theme, exportedAt, w
 }
 
 // Redesenha uma cópia em resolução fixa para que o PNG tenha o mesmo detalhamento no celular e no desktop.
-async function downloadCanvas(canvas, filename) {
+async function downloadCanvas(canvas, filename, formName) {
     const source = canvas && window.Chart?.getChart(canvas);
     if (!source || !canvas.width || !canvas.height || !getChartExportDetails(source)) {
         mostrarMensagem('Nenhum gráfico para baixar. Gere a visualização primeiro.', 'danger', 3);
@@ -166,7 +194,7 @@ async function downloadCanvas(canvas, filename) {
         // Captura filtros, valores, tema e data antes de aguardar as fontes, evitando misturar estados durante a exportação.
         const details = copyExportValue(getChartExportDetails(source));
         const configuration = copyExportValue(source.config._config);
-        const formName = getCookie('form');
+        applyChartVisibility(source, configuration, details);
         const theme = chartTextColors();
         const exportedAt = new Date().toLocaleString('pt-BR');
         const notice = document.getElementById('dashboard-limit');
@@ -245,9 +273,9 @@ function downloadTable(table, filename, options = {}) {
     });
 }
 
-export function GeraEventoDownloads() {
+export function GeraEventoDownloads(formName) {
     document.querySelectorAll('[data-chart-download]').forEach((button) => {
-        button.addEventListener('click', () => downloadChart(button.dataset.chartDownload));
+        button.addEventListener('click', () => downloadChart(button.dataset.chartDownload, formName));
     });
     document.getElementById('downloadSingleQuestionTable').addEventListener('click', downloadSingleQuestionTable);
     document.getElementById('downloadButton').addEventListener('click', function() {
@@ -259,7 +287,7 @@ export function GeraEventoDownloads() {
             case 'chart':
             case 'singleQuestionChart':
             case 'singleQuestionPieChart':
-                downloadChart(selectedOption);
+                downloadChart(selectedOption, formName);
                 break;
             case 'pivotTable':
                 downloadPivotTable();
@@ -268,7 +296,7 @@ export function GeraEventoDownloads() {
                 downloadSingleQuestionTable();
                 break;
             case 'arquivoExcel':
-                downloadExcel(this);
+                downloadExcel(this, formName);
                 break;
             default:
                 mostrarMensagem('Por favor, selecione uma opção válida!','danger',3);
@@ -276,11 +304,11 @@ export function GeraEventoDownloads() {
     });
 }
 
-async function downloadExcel(button) {
+async function downloadExcel(button, formName) {
     button.disabled = true;
     button.setAttribute('aria-busy', 'true');
     try {
-        const answers = await fetchResponsesForForm(getCookie('form'));
+        const answers = await fetchResponsesForForm(formName);
         jsonToSheet(answers);
     } catch (error) {
         mostrarMensagem(error.message || 'Erro ao exportar a planilha.', 'danger', 5);

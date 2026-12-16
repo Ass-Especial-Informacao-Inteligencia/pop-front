@@ -123,6 +123,7 @@ export function setupCrosstab(questions, answers, interviewIds, onAvailability) 
                 questions: ['Linhas: ' + selectX.selectedOptions[0].text, 'Colunas: ' + selectY.selectedOptions[0].text],
                 base: `Base: ${formatNumber(paired)} ${paired === 1 ? 'entrevista' : 'entrevistas'} com resposta às duas questões.`,
                 columns: ['Alternativa da linha', ...datasets.map(({ label }) => label), 'Base da linha'],
+                hasDatasetColumns: true,
                 // Cada célula exporta quantidade e percentual sobre a base da própria linha, não sobre o total geral.
                 rows: visibleRows.map((row) => [row.label, ...columnGroups.map((indices) => {
                     const count = sum(indices.map((index) => row.counts[index]));

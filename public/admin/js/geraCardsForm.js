@@ -71,8 +71,9 @@ function bindInterviewDetails(container) {
         const trigger = summary.querySelector('.admin-interview-trigger');
         const panel = summary.querySelector('.admin-interview-panel');
         const card = summary.closest('.card');
-        let wasOpenOnPointerDown = false;
+        let openedByClick = false;
         const close = () => {
+            openedByClick = false;
             panel.hidden = true;
             trigger.setAttribute('aria-expanded', 'false');
             card.classList.remove('interview-details-open');
@@ -93,19 +94,19 @@ function bindInterviewDetails(container) {
         });
 
         summary.addEventListener('pointerleave', () => {
-            // A saída do mouse não fecha o conteúdo enquanto o usuário navega nele pelo teclado.
-            if (!summary.contains(document.activeElement)) close();
+            if (!openedByClick && !summary.contains(document.activeElement)) close();
         });
 
         summary.addEventListener('focusin', show);
         summary.addEventListener('focusout', (event) => {
             if (!summary.contains(event.relatedTarget)) close();
         });
-        // Guarda o estado antes do foco automático do toque para o primeiro clique não fechar o painel recém-aberto.
-        trigger.addEventListener('pointerdown', () => { wasOpenOnPointerDown = !panel.hidden; });
-        trigger.addEventListener('click', (event) => {
-            if (event.detail === 0 || !wasOpenOnPointerDown) show();
-            else close();
+        trigger.addEventListener('click', () => {
+            if (openedByClick) close();
+            else {
+                show();
+                openedByClick = true;
+            }
         });
     });
     // Os eventos globais são registrados uma única vez, mesmo ao carregar outras abas ou recriar os cards.

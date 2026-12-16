@@ -56,5 +56,5 @@ async function loadDashboard() {
 
 document.getElementById('dashboard-form-title').textContent = title || '';
 retry.addEventListener('click', loadDashboard);
-GeraEventoDownloads();
+GeraEventoDownloads(title);
 loadDashboard();
