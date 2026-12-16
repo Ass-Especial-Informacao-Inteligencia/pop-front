@@ -11,6 +11,64 @@ import {
 } from './manterQuestaoAlternativa.js';
 let isRequestInProgress = false; // Variável de controle
 
+// Esconde apenas os campos, sem removê-los ou desabilitá-los: os valores continuam disponíveis para salvar.
+export function setQuestionExpanded(questionCard, expanded) {
+  const details = questionCard.querySelector('.question-details');
+  const toggle = questionCard.querySelector('.question-toggle');
+  if (!details || !toggle) return;
+  if (!expanded && details.contains(document.activeElement)) toggle.focus();
+  details.hidden = !expanded;
+  toggle.setAttribute('aria-expanded', String(expanded));
+  toggle.textContent = expanded ? 'Recolher' : 'Expandir';
+}
+
+// Usa a mesma estrutura nas questões novas, carregadas e copiadas; o botão fica fora da alça de arrastar.
+export function initQuestionDisclosure(questionCard, expanded = false) {
+  if (questionCard.querySelector('.question-toggle')) return;
+  const body = questionCard.querySelector('.card-body');
+  const header = body.firstElementChild;
+  const title = header.querySelector('.card-title');
+  const input = questionCard.querySelector('.question-body');
+  const details = document.createElement('div');
+  details.id = `${body.id}-details`;
+  details.className = 'question-details';
+  while (header.nextSibling) details.appendChild(header.nextSibling);
+  body.appendChild(details);
+
+  const heading = document.createElement('div');
+  heading.className = 'question-heading';
+  header.insertBefore(heading, title);
+  heading.appendChild(title);
+  title.id = `${body.id}-heading`;
+  const summary = document.createElement('p');
+  summary.id = `${body.id}-summary`;
+  summary.className = 'question-summary';
+  heading.appendChild(summary);
+  const updateSummary = () => { summary.textContent = input.value.trim() || 'Questão sem enunciado'; };
+  input.addEventListener('input', updateSummary);
+  updateSummary();
+
+  header.classList.add('question-card-header');
+  const actions = header.lastElementChild;
+  actions.classList.add('question-card-actions');
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'btn btn-light question-toggle';
+  toggle.setAttribute('aria-controls', details.id);
+  toggle.setAttribute('aria-describedby', `${title.id} ${summary.id}`);
+  actions.insertBefore(toggle, actions.firstChild);
+  toggle.addEventListener('click', () => setQuestionExpanded(questionCard, details.hidden));
+  // A validação nativa precisa revelar o campo antes de o navegador tentar focá-lo.
+  details.addEventListener('invalid', () => setQuestionExpanded(questionCard, true), true);
+
+  if (expanded) {
+    document.querySelectorAll('#questions-container .question-card').forEach((card) => {
+      if (card !== questionCard) setQuestionExpanded(card, false);
+    });
+  }
+  setQuestionExpanded(questionCard, expanded);
+}
+
 // Drag-and-drop das questões (SortableJS global, carregado no formAdmin.html).
 // Idempotente: só cria a instância uma vez; novos cards são cobertos pelo filtro draggable.
 export function initQuestionSortable() {
@@ -19,7 +77,10 @@ export function initQuestionSortable() {
   container.sortableInstance = Sortable.create(container, {
     draggable: '.question-card',
     handle: '.card-title', // arrasta pelo título — não conflita com inputs/botões do card
-    animation: 150,
+    // A transição mais lenta facilita acompanhar a posição final de cada questão.
+    animation: 300,
+    // Só troca ao entrar na metade central do card vizinho, evitando reordenar ao encostar nas bordas.
+    swapThreshold: 0.5,
     // forceFallback: o clone que segue o cursor é um elemento real (fallbackClass) — CSS encolhe ele ao vivo.
     // No drag nativo o que segue é snapshot no dragstart, imune a CSS.
     forceFallback: true,
@@ -89,6 +150,7 @@ export function addQuestion() {
   document.getElementById('questions-container').appendChild(questionCard);
   initCustomSelect(questionCard.querySelector('select.question-type-select'));
   bindQuestionCardEvents(questionCard, questionId);
+  initQuestionDisclosure(questionCard, true);
   renumberPositions(); // numera o título e ajusta as setas ↑↓
   // Conteúdo inserido dinamicamente: anuncia para leitores de tela e move o foco
   // para o campo da questão nova (o browser já rola até ela).
@@ -169,6 +231,7 @@ function displayFormQuestionsFromFetch(questions) {
                 document.getElementById(`${questionId}-alternatives`).appendChild(alternativeContainer);
             });
         }
+        initQuestionDisclosure(questionCard);
     });
     renumberPositions(); // numera títulos e deixa as setas ↑↓ desabilitadas nas pontas
 }
@@ -231,7 +294,8 @@ function desativaBotoesForm(formActive) {
     const btnExternos = document.querySelectorAll('#btnSalvarForm,#btnEditarTituloDescricao,#btnAddQuestionForm,#btnRecycleQuestionForm');
     const elements = formulario.querySelectorAll('button, input, select');
 
-    elements.forEach(el => el.disabled = formActive);
+    // Mesmo sem permissão para editar, é possível expandir as questões para consultar os campos.
+    elements.forEach(el => { if (!el.classList.contains('question-toggle')) el.disabled = formActive; });
     btnExternos.forEach(el => el.disabled=formActive);
 
     // Mesma regra das setas: se a edição está bloqueada, o arrasto também fica
